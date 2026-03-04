@@ -23,13 +23,35 @@
           <td>{{ r.student_no }}</td>
           <td>{{ r.name }}</td>
           {% for s in subjects %}
-          <td>{{ r.scores[s] if r.scores[s] is not none else '' }}</td>
+          <td>
+            {% if r.absents[s] %}
+              <span class="badge text-bg-danger">缺考</span>
+            {% elif r.scores[s] is not none %}
+              {{ r.scores[s] }}
+            {% else %}
+              {{ '' }}
+            {% endif %}
+          </td>
           {% endfor %}
           <td>{{ '%.2f'|format(r.total) }}</td>
           <td>{{ ranks.get(r.student_no) }}</td>
         </tr>
         {% endfor %}
       </tbody>
+      <tfoot>
+        <tr class="table-secondary">
+          <td colspan="3">均分</td>
+          {% for s in subjects %}
+          <td>
+            {% if avgs.get(s) is not none %}
+              {{ '%.2f'|format(avgs.get(s)) }}
+            {% endif %}
+          </td>
+          {% endfor %}
+          <td></td>
+          <td></td>
+        </tr>
+      </tfoot>
     </table>
   </div>
 </div>

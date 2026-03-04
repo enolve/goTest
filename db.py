@@ -54,6 +54,10 @@ def init_db():
         )
         """
     )
+    cur.execute("PRAGMA table_info(scores)")
+    cols = [r["name"] for r in cur.fetchall()]
+    if "absent" not in cols:
+        cur.execute("ALTER TABLE scores ADD COLUMN absent INTEGER DEFAULT 0")
     conn.commit()
     conn.close()
 
@@ -120,7 +124,7 @@ def get_or_create_exam(name: str, exam_date: str) -> int:
     return eid
 
 
-def upsert_score(student_id: int, exam_id: int, subject_id: int, score: float):
+def upsert_score(student_id: int, exam_id: int, subject_id: int, score: Optional[float], absent: bool):
     conn = get_conn()
     cur = conn.cursor()
     cur.execute(
@@ -130,13 +134,13 @@ def upsert_score(student_id: int, exam_id: int, subject_id: int, score: float):
     row = cur.fetchone()
     if row:
         cur.execute(
-            "UPDATE scores SET score=? WHERE id=?",
-            (score, row["id"]),
+            "UPDATE scores SET score=?, absent=? WHERE id=?",
+            (score, 1 if absent else 0, row["id"]),
         )
     else:
         cur.execute(
-            "INSERT INTO scores(student_id, exam_id, subject_id, score) VALUES(?,?,?,?)",
-            (student_id, exam_id, subject_id, score),
+            "INSERT INTO scores(student_id, exam_id, subject_id, score, absent) VALUES(?,?,?,?,?)",
+            (student_id, exam_id, subject_id, score, 1 if absent else 0),
         )
     conn.commit()
     conn.close()
@@ -186,7 +190,7 @@ def get_exam_rankings(exam_id: int) -> List[Dict[str, Any]]:
         SELECT s.id as student_id, s.student_no, s.name, s.class_name, SUM(sc.score) as total
         FROM scores sc
         JOIN students s ON sc.student_id = s.id
-        WHERE sc.exam_id=?
+        WHERE sc.exam_id=? AND sc.absent=0
         GROUP BY sc.student_id
         ORDER BY total DESC, s.student_no
         """,
@@ -200,12 +204,11 @@ def get_exam_rankings(exam_id: int) -> List[Dict[str, Any]]:
 def get_exam_scores_matrix(exam_id: int) -> Tuple[List[str], List[Dict[str, Any]]]:
     subjects = get_exam_subjects(exam_id)
     subject_names = [r["name"] for r in subjects]
-    subject_id_map = {r["id"]: r["name"] for r in subjects}
     conn = get_conn()
     cur = conn.cursor()
     cur.execute(
         """
-        SELECT s.id as student_id, s.student_no, s.name, s.class_name, sub.id as subject_id, sub.name as subject_name, sc.score
+        SELECT s.id as student_id, s.student_no, s.name, s.class_name, sub.id as subject_id, sub.name as subject_name, sc.score, sc.absent
         FROM scores sc
         JOIN students s ON sc.student_id = s.id
         JOIN subjects sub ON sc.subject_id = sub.id
@@ -223,8 +226,14 @@ def get_exam_scores_matrix(exam_id: int) -> Tuple[List[str], List[Dict[str, Any]
                 "name": r["name"],
                 "class_name": r["class_name"],
                 "scores": {name: None for name in subject_names},
+                "absents": {name: False for name in subject_names},
             }
-        data[sid]["scores"][r["subject_name"]] = r["score"]
+        if r["absent"]:
+            data[sid]["scores"][r["subject_name"]] = None
+            data[sid]["absents"][r["subject_name"]] = True
+        else:
+            data[sid]["scores"][r["subject_name"]] = r["score"]
+            data[sid]["absents"][r["subject_name"]] = False
     rows: List[Dict[str, Any]] = []
     for v in data.values():
         total = sum(x for x in v["scores"].values() if isinstance(x, (int, float)))
@@ -243,7 +252,7 @@ def get_student_history(student_id: int) -> List[Dict[str, Any]]:
         SELECT e.id as exam_id, e.name as exam_name, e.exam_date, SUM(sc.score) as total
         FROM scores sc
         JOIN exams e ON sc.exam_id = e.id
-        WHERE sc.student_id=?
+        WHERE sc.student_id=? AND sc.absent=0
         GROUP BY sc.exam_id
         ORDER BY e.exam_date, e.id
         """,
@@ -252,7 +261,7 @@ def get_student_history(student_id: int) -> List[Dict[str, Any]]:
     totals = [dict(r) for r in cur.fetchall()]
     cur.execute(
         """
-        SELECT e.id as exam_id, sub.name as subject_name, sc.score
+        SELECT e.id as exam_id, sub.name as subject_name, sc.score, sc.absent
         FROM scores sc
         JOIN exams e ON sc.exam_id = e.id
         JOIN subjects sub ON sc.subject_id = sub.id
@@ -262,12 +271,15 @@ def get_student_history(student_id: int) -> List[Dict[str, Any]]:
         (student_id,),
     )
     rows = cur.fetchall()
-    detail: Dict[int, Dict[str, float]] = {}
+    detail: Dict[int, Dict[str, Any]] = {}
     for r in rows:
         eid = r["exam_id"]
         if eid not in detail:
             detail[eid] = {}
-        detail[eid][r["subject_name"]] = r["score"]
+        if r["absent"]:
+            detail[eid][r["subject_name"]] = "缺考"
+        else:
+            detail[eid][r["subject_name"]] = r["score"]
     for t in totals:
         t["subjects"] = detail.get(t["exam_id"], {})
     conn.close()
@@ -286,7 +298,7 @@ def exam_total_map(exam_id: int) -> Dict[int, float]:
         """
         SELECT student_id, SUM(score) as total
         FROM scores
-        WHERE exam_id=?
+        WHERE exam_id=? AND absent=0
         GROUP BY student_id
         """,
         (exam_id,),
@@ -294,6 +306,18 @@ def exam_total_map(exam_id: int) -> Dict[int, float]:
     m = {r["student_id"]: r["total"] for r in cur.fetchall()}
     conn.close()
     return m
+
+
+def exam_absent_set(exam_id: int) -> set:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT DISTINCT student_id FROM scores WHERE exam_id=? AND absent=1",
+        (exam_id,),
+    )
+    s = {r["student_id"] for r in cur.fetchall()}
+    conn.close()
+    return s
 
 
 def progress_between(exam_a: int, exam_b: int) -> List[Dict[str, Any]]:
@@ -306,11 +330,15 @@ def progress_between(exam_a: int, exam_b: int) -> List[Dict[str, Any]]:
     conn.close()
     a = exam_total_map(exam_a)
     b = exam_total_map(exam_b)
+    absent_a = exam_absent_set(exam_a)
+    absent_b = exam_absent_set(exam_b)
     res: List[Dict[str, Any]] = []
     for s in students:
         ta = a.get(s["id"])
         tb = b.get(s["id"])
         if ta is None or tb is None:
+            continue
+        if s["id"] in absent_a or s["id"] in absent_b:
             continue
         res.append(
             {
@@ -325,3 +353,30 @@ def progress_between(exam_a: int, exam_b: int) -> List[Dict[str, Any]]:
         )
     res.sort(key=lambda x: x["delta"], reverse=True)
     return res
+
+
+def get_exam_subject_averages(exam_id: int) -> Dict[str, float]:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT sub.name as subject_name, AVG(sc.score) as avg_score
+        FROM scores sc
+        JOIN subjects sub ON sc.subject_id = sub.id
+        WHERE sc.exam_id=? AND sc.absent=0
+        GROUP BY sc.subject_id
+        """,
+        (exam_id,),
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return {r["subject_name"]: r["avg_score"] for r in rows}
+
+
+def delete_exam(exam_id: int):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM scores WHERE exam_id=?", (exam_id,))
+    cur.execute("DELETE FROM exams WHERE id=?", (exam_id,))
+    conn.commit()
+    conn.close()
