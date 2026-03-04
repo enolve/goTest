@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="card-header">学生列表</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle">
+      <thead>
+        <tr>
+          <th>班级</th>
+          <th>学号</th>
+          <th>姓名</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr>
+          <td>{{ s['class_name'] }}</td>
+          <td>{{ s['student_no'] }}</td>
+          <td>{{ s['name'] }}</td>
+          <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('student_detail', student_id=s['id']) }}">历史</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">暂无学生数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">进步/退步 TOP-N</div>
+      <div class="card-body">
+        <form method="post" class="row g-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">考试A（对比前）</label>
+            <select name="exam_a" class="form-select">
+              {% for e in exams %}
+              <option value="{{ e['id'] }}" {% if exam_a==e['id'] %}selected{% endif %}>{{ e['exam_date'] }} - {{ e['name'] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">考试B（对比后）</label>
+            <select name="exam_b" class="form-select">
+              {% for e in exams %}
+              <option value="{{ e['id'] }}" {% if exam_b==e['id'] %}selected{% endif %}>{{ e['exam_date'] }} - {{ e['name'] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">TOP-N</label>
+            <input type="number" min="1" max="100" name="topn" value="{{ topn }}" class="form-control">
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit">计算</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">进步最快</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped">
+          <thead>
+            <tr><th>班级</th><th>学号</th><th>姓名</th><th>提升</th><th>A</th><th>B</th></tr>
+          </thead>
+          <tbody>
+            {% for r in improved %}
+            <tr>
+              <td>{{ r.class_name }}</td>
+              <td>{{ r.student_no }}</td>
+              <td>{{ r.name }}</td>
+              <td class="text-success">{{ '%.2f'|format(r.delta) }}</td>
+              <td>{{ '%.2f'|format(r.from_total) }}</td>
+              <td>{{ '%.2f'|format(r.to_total) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">暂无数据</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">退步最快</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped">
+          <thead>
+            <tr><th>班级</th><th>学号</th><th>姓名</th><th>下降</th><th>A</th><th>B</th></tr>
+          </thead>
+          <tbody>
+            {% for r in regressed %}
+            <tr>
+              <td>{{ r.class_name }}</td>
+              <td>{{ r.student_no }}</td>
+              <td>{{ r.name }}</td>
+              <td class="text-danger">{{ '%.2f'|format(-r.delta if r.delta<0 else 0) }}</td>
+              <td>{{ '%.2f'|format(r.from_total) }}</td>
+              <td>{{ '%.2f'|format(r.to_total) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">暂无数据</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

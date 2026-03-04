@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="card-header">考试成绩与排名</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle">
+      <thead>
+        <tr>
+          <th>班级</th>
+          <th>学号</th>
+          <th>姓名</th>
+          {% for s in subjects %}
+          <th>{{ s }}</th>
+          {% endfor %}
+          <th>总分</th>
+          <th>排名</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.class_name }}</td>
+          <td>{{ r.student_no }}</td>
+          <td>{{ r.name }}</td>
+          {% for s in subjects %}
+          <td>{{ r.scores[s] if r.scores[s] is not none else '' }}</td>
+          {% endfor %}
+          <td>{{ '%.2f'|format(r.total) }}</td>
+          <td>{{ ranks.get(r.student_no) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

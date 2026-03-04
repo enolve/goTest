@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="card-header">导入考试成绩（Excel）</div>
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data">
+      <div class="mb-3">
+        <label class="form-label">考试名称</label>
+        <input type="text" class="form-control" name="exam_name" placeholder="例如：2026年春季期中考试" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">考试日期</label>
+        <input type="date" class="form-control" name="exam_date" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Excel文件</label>
+        <input type="file" class="form-control" name="file" accept=".xlsx,.xls" required>
+      </div>
+      <div class="mb-2 text-muted">
+        表头需包含：StudentNo, Name, Class，以及任意科目列（如 语文/数学/英语）
+      </div>
+      <button class="btn btn-primary" type="submit">上传并导入</button>
+    </form>
+  </div>
+{% endblock %}

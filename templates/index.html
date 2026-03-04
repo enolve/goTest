@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">快速开始</div>
+      <div class="card-body">
+        <ol class="mb-2">
+          <li>在“导入数据”上传Excel，并填写考试名称与日期</li>
+          <li>在“考试列表”查看本次考试成绩、排名</li>
+          <li>在“学生列表”查看某学生历史成绩</li>
+          <li>在“进步/退步TOP-N”对比最近两次考试</li>
+        </ol>
+        <p class="text-muted">Excel表头示例：StudentNo, Name, Class, 语文, 数学, 英语...</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card mb-3">
+      <div class="card-header">最近考试</div>
+      <ul class="list-group list-group-flush">
+        {% for e in exams %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>{{ e['exam_date'] }} - {{ e['name'] }}</span>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('exam_detail', exam_id=e['id']) }}">查看</a>
+          </li>
+        {% else %}
+          <li class="list-group-item">暂无考试数据</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header">学生概览</div>
+      <ul class="list-group list-group-flush">
+        {% for s in students[:10] %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>{{ s['class_name'] }} - {{ s['student_no'] }} {{ s['name'] }}</span>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('student_detail', student_id=s['id']) }}">历史</a>
+          </li>
+        {% else %}
+          <li class="list-group-item">暂无学生数据</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

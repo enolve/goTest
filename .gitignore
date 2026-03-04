@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+
+# Flask uploads and artifacts
+uploads/
+*.xlsx
+*.xls
+
+# SQLite DB
+*.db
+*.sqlite3
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Trae IDE artifacts
+.trae/
